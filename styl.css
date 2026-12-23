@@ -111,3 +111,5 @@ textarea{min-height:76px;resize:vertical}.hled input[type=text]{border:0;backgro
 
 .akce{background:var(--karta);border:1px solid var(--linka);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:7px}.akce p{margin:0}.akce .btn{padding:9px 14px;font-size:15px;min-height:42px}#akce-s section{display:flex;flex-direction:column;gap:10px}
 .kdy{margin:0;font-weight:700;font-variant-numeric:tabular-nums}.kod{font:800 26px/1.2 Overpass,sans-serif;letter-spacing:.06em}input[type=time]{font:inherit;padding:9px 12px;border:1px solid #b9c2b0;border-radius:10px;background:#fff;color:inherit;min-height:44px}
+.z-vlastni{--b:#7a3f98}.znacky{display:flex;flex-wrap:wrap;gap:8px}.znacky button{border:0;background:none;padding:0;cursor:pointer}.znacky .prazdna{width:30px;height:30px;border:2px dashed #b9c2b0;border-radius:5px}
+#bezsig{position:fixed;left:12px;right:12px;bottom:calc(var(--tab) + var(--sb) + 10px);background:#17231c;color:#fff;border-radius:12px;padding:11px 14px;font-size:14.5px;z-index:1500}#bezsig[hidden]{display:none}

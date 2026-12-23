@@ -25,7 +25,7 @@ const jd = k => { try { return JSON.parse(ls.get(k) || "null"); } catch (e) { re
 let hlT; function hlas(t){ let h = $(".hlaska"); if (!h){ h = document.createElement("div"); h.className = "hlaska"; h.setAttribute("role", "status"); document.body.append(h); } h.textContent = t; h.hidden = false; clearTimeout(hlT); hlT = setTimeout(() => h.hidden = true, 2600); }
 
 /* ---------- domov ---------- */
-const MESTA = [["České Budějovice",48.9745,14.4743,"Českých Budějovic"],["Prachatice",49.0128,14.0003,"Prachatic"],["Český Krumlov",48.8127,14.3175,"Českého Krumlova"],["Tábor",49.4144,14.6578,"Tábora"],["Písek",49.3088,14.1475,"Písku"],["Strakonice",49.2614,13.9024,"Strakonic"],["Jindřichův Hradec",49.144,15.003,"Jindřichova Hradce"],["Vimperk",49.0586,13.774,"Vimperka"],["Týn nad Vltavou",49.2234,14.4206,"Týna nad Vltavou"],["Třeboň",49.0036,14.7706,"Třeboně"],["Lipno nad Vltavou",48.6398,14.2289,"Lipna"],["Kaplice",48.7386,14.4963,"Kaplice"]];
+const MESTA = [["České Budějovice",48.9745,14.4743,"Českých Budějovic"],["Prachatice",49.0128,14.0003,"Prachatic"],["Český Krumlov",48.8127,14.3175,"Českého Krumlova"],["Tábor",49.4144,14.6578,"Tábora"],["Písek",49.3088,14.1475,"Písku"],["Strakonice",49.2614,13.9024,"Strakonic"],["Jindřichův Hradec",49.144,15.003,"Jindřichova Hradce"],["Vimperk",49.0586,13.774,"Vimperka"],["Týn nad Vltavou",49.2234,14.4206,"Týna nad Vltavou"],["Třeboň",49.0036,14.7706,"Třeboně"],["Lipno nad Vltavou",48.6398,14.2289,"Lipna"],["Kaplice",48.7386,14.4963,"Kaplice"],["Klentnice",48.8447,16.6447,"Klentnice"],["Mikulov",48.8056,16.6378,"Mikulova"]];
 let dom = jd("mk-dom") || MESTA[0];
 const doma = b => vzd(dom[1], dom[2], b.lat, b.lon);
 function poloha(cb, chyba){ if (!navigator.geolocation) return chyba();

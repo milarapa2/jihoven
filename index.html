@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@800&family=Source+Sans+3:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
-<link rel="stylesheet" href="styl.css?v=16">
+<link rel="stylesheet" href="styl.css?v=17">
 </head>
 <body>
 <main>
@@ -101,7 +101,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
 <script>
-fetch("adresa.json?" + Date.now()).then(r => r.json()).then(j => { window.API_URL = j.server; ["vyhledy.js","app.js"].forEach(f => { const s = document.createElement("script"); s.src = f + "?v=16"; s.async = false; document.body.append(s); }); })
+fetch("adresa.json?" + Date.now()).then(r => r.json()).then(j => { window.API_URL = j.server; ["vyhledy.js","app.js"].forEach(f => { const s = document.createElement("script"); s.src = f + "?v=17"; s.async = false; document.body.append(s); }); })
   .catch(() => { document.getElementById("pocet").textContent = "Nejde se připojit, zkus to za chvíli."; });
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => 0));
 </script>

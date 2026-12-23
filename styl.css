@@ -117,3 +117,4 @@ textarea{min-height:76px;resize:vertical}.hled input[type=text]{border:0;backgro
 .mini{border:0;background:none;color:var(--ink2);padding:6px 0;text-decoration:underline;font-size:14px;cursor:pointer}#sheet .foto-volba{min-height:64px}
 .kolej .hl .radek{flex-wrap:nowrap}.kolej .hl .chip,#pocet{white-space:nowrap}
 @media(max-width:380px){.kolej .hl .chip{padding-left:10px;padding-right:10px}}
+.slu{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#fff;color:#1f4e79;border:2px solid #1f4e79;box-shadow:0 1px 3px #0004}.slu svg{width:16px;height:16px}.leaflet-popup-content{font-size:15px;line-height:1.45}.udaje .mini{padding:0 0 0 6px;font-weight:400}

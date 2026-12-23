@@ -66,7 +66,7 @@ function pridejV(lat, lon, w){
   if (vBod) dej(...vBod); vMapa.on("click", e => dej(e.latlng.lat, e.latlng.lng)); setTimeout(() => vMapa.invalidateSize(), 60);
   $("#w-ja").onclick = () => poloha((a, b) => { dej(a, b); vMapa.setView(vBod, 17); }, () => { $("#w-s").textContent = "Polohu se nepodařilo zjistit, klepni do mapy."; });
   $("#w-z").onclick = e => { const b = e.target.closest("[data-z]"); if (!b) return; const k = b.dataset.z, je = vZn.includes(k); vZn = je ? vZn.replace(k, "") : vZn + k; b.classList.toggle("on", !je); b.setAttribute("aria-pressed", !je); };
-  $("#w-ok").onclick = () => { const n = $("#w-n").value.trim(); if (!n) return $("#w-s").textContent = "Napiš, jak se místo jmenuje."; if (!vBod) return $("#w-s").textContent = "Klepni do mapy, kde to je.";
+  $("#w-ok").onclick = () => { $("#w-s").textContent = ""; const n = $("#w-n").value.trim(); if (!n) return $("#w-s").textContent = "Napiš, jak se místo jmenuje."; if (!vBod) return $("#w-s").textContent = "Klepni do mapy, kde to je.";
     const x = cisteV({id: w ? w.id : "u" + Math.random().toString(36).slice(2, 12), nazev: n, popis: $("#w-p").value.trim(), lat: +vBod[0].toFixed(5), lon: +vBod[1].toFixed(5), znaky: vZn});
     MOJE.vlastni = [...MOJE.vlastni.filter(q => q.id !== x.id), x]; MOJE.vz["w:" + x.id] = Date.now(); uloz(); spojV(); kresli(); if ($("#v-moje").classList.contains("on")) moje(); else M.setView([x.lat, x.lon], 15); misto(x.id); hlas("Místo je uložené."); };
 }
@@ -283,7 +283,7 @@ async function tipy(){
   const proc = b => [/r/.test(b.znaky) ? (prsi ? `pod střechou, má spadnout ${mm(mmD)}` : "pod střechou") : mmD === null ? "" : prsi ? `je to venku a má spadnout ${mm(mmD)}` : `venku, ${mmD ? "jen " + mm(mmD) + " srážek" : "bez deště"}, ${t} °C`, kmt(doma(b)) + " od " + (dom[3] || dom[0]), "asi " + cas(b.minut), /f/.test(b.znaky) ? "zdarma" : "", b.prov ? "otevřeno: " + b.prov.h : /f/.test(b.znaky) ? "" : "otevírací dobu si ověř"].filter(Boolean).join(" · ");
   $("#tipy").innerHTML = `<div class="radek" style="align-items:center"><label class="t" for="odkud2" style="margin:0">Odkud</label><select id="odkud2" style="flex:1;min-width:170px">${$("#odkud").innerHTML}</select></div><div class="radek"><button class="chip ${tipD ? "" : "on"}" data-tip="0">Dnes</button><button class="chip ${tipD ? "on" : ""}" data-tip="1">Zítra</button><button class="chip ${malé ? "on" : ""}" data-tip="deti" aria-pressed="${malé}">Jedou malé děti</button></div>`
     + (T.length ? `<ul class="rady">${T.map(([n, b]) => `<li><button class="rad tip" data-id="${b.id}"><span class="o">${zn(b)}${obr(b)}</span><span class="t"><span class="pozn">${n}</span><h3>${esc(b.nazev)}</h3><span class="m">${esc(proc(b))}</span></span></button></li>`).join("")}</ul><button class="btn sek" data-tip="dal">Jiné tipy</button>` : `<div class="prazdne">Na tenhle den jsem nic nenašel.</div>`)
-    + `<p class="pozn">${w && w.z ? `Slunce zapadá v ${w.z}. ` : ""}${w ? `Podle předpovědi Open-Meteo pro ${esc(dom[0])}.` : "Předpověď se nepodařilo načíst, tipy jsou bez počasí."}</p>`;
+    + `<p class="pozn">${w && w.z ? `Slunce zapadá v ${w.z}. ` : ""}${w ? `Podle předpovědi Open-Meteo pro ${dom[0] === "Moje poloha" ? "tvoje místo" : esc(dom[0])}.` : "Předpověď se nepodařilo načíst, tipy jsou bez počasí."}</p>`;
   $("#odkud2").value = $("#odkud").value;
 }
 $("#tipy").onchange = e => { if (e.target.id === "odkud2"){ $("#odkud").value = e.target.value; $("#odkud").onchange({target: e.target}); } };

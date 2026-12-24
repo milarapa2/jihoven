@@ -7,7 +7,7 @@ const ls = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, se
 
 /* --- mapy --- */
 function podklady(){
-  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "© OpenStreetMap"});
+  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, className: "klid", attribution: "© OpenStreetMap"});
   const orto = L.tileLayer.wms("https://ags.cuzk.gov.cz/arcgis1/services/ORTOFOTO/MapServer/WMSServer", {layers: "0", format: "image/jpeg", maxZoom: 20, attribution: "Ortofoto © ČÚZK"});
   return {osm, orto};
 }
@@ -22,10 +22,9 @@ function detail(id){
   const v = DATA.vyhledy.find(x => x.id === id); if (!v) return;
   const hv = v.hodnoceni ? "★".repeat(v.hodnoceni) + "☆".repeat(5 - v.hodnoceni) : "";
   $("#sheet-in").innerHTML = `
-    <button class="zavri" aria-label="Zavřít" onclick="zavri()">×</button>
-    <img class="hl" src="${API}/foto/${v.foto}" alt="">
+    <div class="hor">${ZAVRI}</div><div class="hero"><img class="hl" src="${API}/foto/${v.foto}" alt=""></div>
     <div class="tel">
-      <div><h3>${esc(v.nazev)}</h3>
+      <div><h2>${esc(v.nazev)}</h2>
         <div class="pozn">${[hv && `<span style="color:var(--okr)">${hv}</span>`, v.obdobi, v.porizeno && new Date(v.porizeno).toLocaleDateString("cs-CZ")].filter(Boolean).join(" · ")}</div></div>
       ${v.popis ? `<p style="margin:0">${esc(v.popis)}</p>` : ""}
       ${v.zdroj ? `<p class="pozn" style="margin:0">Foto: ${esc(v.autor_foto)}, ${esc(v.licence)}, <a href="${esc(v.zdroj_url)}" target="_blank" rel="noopener">${esc(v.zdroj)}</a>. Výhled zatím nikdo neohodnotil – co ho kazí, doplň návrhem.</p>` : ""}
@@ -37,7 +36,7 @@ function detail(id){
         <a class="btn sek" style="text-decoration:none" target="_blank" rel="noopener" href="https://mapy.com/fnc/v1/route?mapset=outdoor&end=${v.lon},${v.lat}">Navigovat</a></div>
         <p class="pozn" id="navrh-stav"></p></div>
       <details class="pozn"><summary>Správa</summary>
-        <div class="radek" style="margin-top:8px"><input type="password" id="admin-kod" placeholder="správcovský kód" style="max-width:180px">
+        <div class="radek" style="margin-top:8px"><input type="password" id="admin-kod" placeholder="správcovský kód" style="width:180px">
         <button class="btn sek" onclick="smaz('${v.id}')">Smazat výhled</button></div></details>
     </div>`;
   $("#sheet").classList.add("on");
@@ -51,9 +50,8 @@ async function smaz(id){
 }
 async function pridejNavrh(id){
   const t = $("#novy-navrh").value.trim(); if (!t) return;
-  const r = await fetch(API + "/api/navrh", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({vyhled: id, text: t})});
-  const j = await r.json();
-  if (r.ok){ await nacti(); detail(id); } else $("#navrh-stav").textContent = j.chyba || "Nepodařilo se.";
+  try { const r = await fetch(API + "/api/navrh", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({vyhled: id, text: t})});
+    const j = await r.json(); if (!r.ok) throw new Error(j.chyba || "Nepodařilo se."); await nacti(); detail(id); } catch (e) { $("#navrh-stav").textContent = e.message === "Failed to fetch" ? "Bez signálu to neodejde, zkus to později." : e.message; }
 }
 
 /* --- přidání --- */
@@ -94,7 +92,7 @@ $("#form").onsubmit = async e => {
     st.innerHTML = `<span class="ok">Uloženo.</span>${j.gps_z_fotky && lat == null ? " Polohu jsem vzal z fotky." : ""}`;
     $("#form").reset(); hodnoceni = 0; kazi.clear(); lat = lon = null;
     document.querySelectorAll("#hvezdy button,#kazi .chip").forEach(x => x.classList.remove("on"));
-    $("#volba-t").textContent = "📷 Vyfotit nebo vybrat fotku"; $("#kod").value = ls.get("mk-kod") || "";
+    $("#volba-t").textContent = "Vyfotit nebo vybrat fotku"; $("#kod").value = ls.get("mk-kod") || "";
     if (minibod){ mini.removeLayer(minibod); minibod = null; }
     await nacti(); setTimeout(() => { ukaz("vyhledy"); detail(j.id); }, 600);
   }catch(err){ st.innerHTML = `<span class="chyba">${esc(err.message)}</span>`; }
@@ -103,15 +101,15 @@ $("#form").onsubmit = async e => {
 
 /* --- porovnání --- */
 async function dvojice(){
-  const j = await (await fetch(API + "/api/dvojice")).json(), d = $("#duel");
+  const d = $("#duel"); let j; try { const r = await fetch(API + "/api/dvojice"); if (!r.ok) throw 0; j = await r.json(); } catch (e) { d.innerHTML = `<div class="prazdne">Výhledy se nepodařilo načíst. Zkus to klepnutím na Nevím, další dvojice.</div>`; return; }
   if (j.dvojice.length < 2){ d.innerHTML = `<div class="prazdne">K porovnávání jsou potřeba aspoň dva výhledy.</div>`; return; }
   d.innerHTML = j.dvojice.map((v, i) => `<button data-v="${v.id}" data-l="${j.dvojice[1 - i].id}">
     <img src="${API}/foto/${v.foto}" alt=""><span class="cap">${esc(v.nazev)}${v.obdobi ? " · " + v.obdobi : ""}</span></button>`).join("");
 }
 $("#duel").onclick = async e => { const b = e.target.closest("button"); if (!b) return;
   b.style.outline = "4px solid var(--louka)";
-  await fetch(API + "/api/hlas", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({vitez: b.dataset.v, porazeny: b.dataset.l})});
-  nacti(); setTimeout(dvojice, 250); };
+  try { const r = await fetch(API + "/api/hlas", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({vitez: b.dataset.v, porazeny: b.dataset.l})}); if (!r.ok) throw 0; } catch (x) { b.style.outline = ""; return hlas("Hlas se neodeslal, zkus to znovu."); }
+  nacti().catch(() => 0); setTimeout(dvojice, 250); };
 $("#preskoc").onclick = dvojice;
 
 /* --- žebříček --- */

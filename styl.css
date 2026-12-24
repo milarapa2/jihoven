@@ -181,3 +181,5 @@ textarea{min-height:92px;resize:vertical}
   #mapa .leaflet-top.leaflet-right{top:0}#mapa .leaflet-bottom{bottom:0;right:66px}.duel img{height:260px}}
 @media(prefers-reduced-motion:no-preference){.in{animation:vyjed .24s cubic-bezier(.2,.8,.2,1)}@keyframes vyjed{from{transform:translateY(60px)}}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.tip3{display:inline-flex;align-items:center;gap:5px;margin-left:auto;background:#fff3d1;color:#6b4a00;border-radius:12px;padding:3px 10px 3px 8px;font-size:13px}.kat .tip3 .ui{width:15px;height:15px}
+.otazka{background:var(--karta);border-radius:var(--r2);padding:16px;display:flex;flex-direction:column;gap:12px}.otazka>b{font:700 18px/1.2 var(--nad)}

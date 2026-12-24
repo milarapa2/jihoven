@@ -50,8 +50,10 @@ function prepniChci(id){ MOJE.chci = MOJE.chci.includes(id) ? MOJE.chci.filter(x
 function prepniByli(id){ if (MOJE.byli[id]) delete MOJE.byli[id]; else { MOJE.byli[id] = {kdy: new Date().toLocaleDateString("sv")}; MOJE.chci = MOJE.chci.filter(x => x !== id); } uloz(id); }
 
 /* ---------- vlastní místa ---------- */
+let HOST = {};   // soukromá místa z výletu, který poslal někdo jiný (neukládají se, dokud je člověk nepřidá)
+const proPlan = () => ({vlastni: [...MOJE.vlastni, ...Object.values(HOST).filter(h => !MOJE.vlastni.some(w => w.id === h.id))].map(w => ({id: w.id, lat: w.lat, lon: w.lon, znaky: w.znaky})), chci: MOJE.chci});
 const cisteV = w => ({id: String(w.id).replace(/[^a-z0-9]/g, "").slice(0, 14), nazev: String(w.nazev || "Naše místo").slice(0, 80), popis: String(w.popis || "").slice(0, 600), lat: +w.lat, lon: +w.lon, znaky: String(w.znaky || "").replace(/[^dkrvaf]/g, "").slice(0, 6), ...(/^[0-9a-f]{12}$/.test(w.foto || "") ? {foto: w.foto} : {})});
-function spojV(){ MISTA = [...MISTA.filter(b => !b.vlastni), ...MOJE.vlastni.map(w => ({...w, foto: w.foto ? w.foto + ".jpg" : "", tema:"zazitek", vlastni:1, minut:45}))]; ID = Object.fromEntries(MISTA.map(b => [b.id, b])); }
+function spojV(){ MISTA = [...MISTA.filter(b => !b.vlastni), ...MOJE.vlastni.map(w => ({...w, foto: w.foto ? w.foto + ".jpg" : "", tema:"zazitek", vlastni:1, minut:45}))]; ID = {...HOST, ...Object.fromEntries(MISTA.map(b => [b.id, b]))}; }
 let vMapa, vBod = null, vZn = "", vFoto = "", vVsem = false, vNeni = "", vNahrava = null;
 let VZKAZY = {}, PRIS = jd("mk-prispevky") || [];
 /* fotka se zmenší už v telefonu (ušetří data) a tím se z ní ztratí i poloha */
@@ -95,7 +97,7 @@ function pridejV(lat, lon, w){
     <div><label class="t" for="w-p">Poznámka</label><textarea id="w-p" maxlength="600" placeholder="Co se tam dá dělat, kde zaparkovat…">${w ? esc(w.popis) : ""}</textarea></div>${polFoto()}
     ${w ? "" : `<div><span class="t0">Kdo ho uvidí</span><div class="radek" id="w-kdo"><button class="chip on" data-k="0" aria-pressed="true">Jen my</button><button class="chip" data-k="1" aria-pressed="false">Všichni</button></div></div><div id="w-jm" hidden>${polJmeno()}</div>`}
     <div class="varuj" id="w-bl" hidden></div><button class="btn" id="w-ok">Uložit místo</button><p class="chyba" id="w-s" role="status"></p><p class="pozn" id="w-inf"></p></div>`;
-  const inf = () => { $("#w-inf").textContent = vVsem ? "Místo se ostatním ukáže, jakmile ho schválíme. Nedávej sem cizí lidi ani nic soukromého." : `Uvidíte ho jen vy${RK ? " a všichni s vaším rodinným kódem" : " v tomhle telefonu"}.${vFoto ? "" : " Fotka se uloží na náš server pod tajným názvem."}`; $("#w-ok").textContent = vVsem ? "Poslat všem" : "Uložit místo"; }; inf(); fotoZije();
+  const inf = () => { $("#w-inf").textContent = vVsem ? "Místo se ostatním ukáže, jakmile ho schválíme. Nedávej sem cizí lidi ani nic soukromého." : `Uvidíte ho jen vy${RK ? " a všichni s vaším rodinným kódem" : " v tomhle telefonu"}. Plánovač výletů dostane jen jeho polohu, bez názvu, a neuloží si ji.${vFoto ? "" : " Fotka se uloží na náš server pod tajným názvem."}`; $("#w-ok").textContent = vVsem ? "Poslat všem" : "Uložit místo"; }; inf(); fotoZije();
   if (!w) $("#w-kdo").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; vVsem = b.dataset.k === "1"; document.querySelectorAll("#w-kdo .chip").forEach(c => { const o = c === b; c.classList.toggle("on", o); c.setAttribute("aria-pressed", o); }); $("#w-jm").hidden = !vVsem; inf(); };
   $("#sheet").classList.add("on"); $("#sheet-in").scrollTop = 0;
   if (vMapa) vMapa.remove(); vMapa = L.map("w-mapa", {layers:[podklady().osm], scrollWheelZoom:false}).setView(vBod || [dom[1], dom[2]], vBod ? 16 : 13); let pin; const dej = (a, b) => { vBod = [a, b]; if (pin) pin.setLatLng(vBod); else pin = L.circleMarker(vBod, {radius:10, color:"#fff", weight:3, fillColor:"#7a3f98", fillOpacity:1}).addTo(vMapa); };
@@ -211,6 +213,8 @@ const denN = (d, i) => i === 0 ? "Dnes" : i === 1 ? "Zítra" : new Date(d + "T12
 
 /* ---------- detail ---------- */
 let otevrene = "";
+/* rozdělaný výlet: jde do něj místo ještě přidat? */
+const lzeDo = b => posl && !$("#vysledek").hidden && !posl.ids.includes(b.id) && posl.ids.length < (posl.p ? 8 : 7);
 function misto(id){
   const b = ID[id]; if (!b) return hlas("Tohle místo už v mapě není.");
   if (b.id[0] === "f" && DATA.vyhledy.some(v => "f" + v.id === b.id)) return detail(b.id.slice(1));
@@ -227,28 +231,30 @@ function misto(id){
   const u = (x, t) => /^https?:/.test(x || "") ? `<a href="${esc(x)}" target="_blank" rel="noopener">${t}</a>` : "";
   $("#sheet-in").innerHTML = `<button class="zavri" aria-label="Zavřít" onclick="zavri()">×</button>
     ${b.foto2 ? `<img class="hl" src="${API}/f/${b.foto2}.jpg" alt=""><div class="foto-p">Foto: ${esc(b.fa)}, ${esc(b.fl)}, ${u(b.fu, "Wikimedia Commons")}</div>` : (b.komunita || b.vlastni) && b.foto ? `<img class="hl" src="${API}/foto/${esc(b.foto)}" alt="">` : `<div class="pruh" style="--b:${BARVA[d]}${d === "hra" ? ";color:#33280a" : ""}">${ik(d)}</div>`}
-    <div class="tel"><div><div class="pozn">${b.komunita ? "Místo od vás" : DRUH[d]}</div><h2>${esc(b.nazev)}</h2></div>
+    <div class="tel"><div><div class="pozn">${b.cizi ? "Soukromé místo z poslaného výletu" : b.vlastni ? "Naše místo" : b.komunita ? "Místo od vás" : DRUH[d]}</div><h2>${esc(b.nazev)}</h2></div>
     ${!vSez(b) ? `<div class="varuj">${b.seo ? `V tomhle období to asi nejde. Sezona začíná nejspíš v ${MESL[b.sez[0]]}, ověř si to.` : `Teď to nejde, začíná se v ${MESL[b.sez[0]]}.`}</div>` : ""}
     ${vSez(b) && otevreno(b) === false ? `<div class="varuj">Dnes je zavřeno.${priste(b) ? ` Nejdřív otevírá ${denD(priste(b))}` : ""}</div>` : ""}
     ${AKCE.filter(a => a.misto_id === b.id).map(a => [a, terminy(a)[0]]).filter(([, t]) => t).map(([a, t]) => `<div class="varuj" style="border-color:var(--les)"><b>${esc(a.nazev)}</b><br>${kdyA(t)}</div>`).join("")}
     ${b.pribl ? `<div class="varuj">Bod na mapě je jen přibližný. Do navigace zadej radši název nebo adresu ze zdroje.</div>` : ""}
     ${b.popis ? `<p style="font-size:17.5px">${esc(b.popis)}</p>` : ""}
-    <div class="dve"><button class="btn ${s === "chci" ? "on" : "sek"}" id="b-chci">${s === "chci" ? "Chceme tam ✓" : "Chci tam"}</button><button class="btn sek" id="b-byli">${s === "byl" ? "Byli jsme ✓" : "Byli jsme"}</button></div>
+    <div class="dve" ${b.cizi ? "hidden" : ""}><button class="btn ${s === "chci" ? "on" : "sek"}" id="b-chci">${s === "chci" ? "Chceme tam ✓" : "Chci tam"}</button><button class="btn sek" id="b-byli">${s === "byl" ? "Byli jsme ✓" : "Byli jsme"}</button></div>
     ${s === "byl" ? `<div><label class="t" for="b-pozn">Naše poznámka</label><textarea id="b-pozn" maxlength="500" placeholder="Co se líbilo, co příště vzít s sebou…">${esc(MOJE.byli[id].p || "")}</textarea><p class="pozn">${RK ? "Uvidí ji každý s vaším rodinným kódem." : "Uloží se jen v tomhle telefonu."}</p></div>` : ""}
     <dl class="udaje">${A.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join("")}</dl>
     ${N.length ? `<div><span class="t0">Nejblíž odtud</span><dl class="udaje">${N.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join("")}</dl></div>` : ""}
     <div><span class="t0">Počasí tady</span><div class="dny" id="d-poc"><span class="pozn">Načítám…</span></div><p class="pozn" id="d-pocz" style="margin-top:6px"></p></div>
-    ${b.vlastni ? `<div class="dve"><button class="btn sek" id="b-upr">Upravit</button><button class="btn sek" id="b-smaz">Smazat</button></div>` : ""}<button class="btn" id="b-kolem" ${b.vlastni ? "hidden" : ""}>Postavit výlet kolem tohohle místa</button>
+    ${b.vlastni ? `<div class="dve"><button class="btn sek" id="b-upr">Upravit</button><button class="btn sek" id="b-smaz">Smazat</button></div>` : ""}${b.cizi ? `<button class="btn" id="b-nase">Uložit mezi naše místa</button>` : ""}${lzeDo(b) ? `<button class="btn" id="b-dov">Přidat do rozdělaného výletu</button>` : ""}<button class="btn ${lzeDo(b) || b.cizi ? "sek" : ""}" id="b-kolem">Postavit výlet kolem tohohle místa</button>
     <div class="dve"><a class="btn sek" target="_blank" rel="noopener" href="https://mapy.com/fnc/v1/route?mapset=traffic&routeType=car_fast_traffic&end=${b.lon},${b.lat}">Navigovat</a><button class="btn sek" id="b-posli">Poslat</button></div>
-    ${vzkazyH(b)}
-    ${b.komunita ? `<p class="pozn">Místo přidal někdo z vás${b.jmeno ? ` (${esc(b.jmeno)})` : ""}, ${new Date(b.den + "T12:00").toLocaleDateString("cs-CZ")}. <button class="mini" data-nahlas="${esc(b.id)}">Nahlásit</button></p>` : ""}<p class="pozn" ${b.vlastni || b.komunita ? "hidden" : ""}>${b.blog ? `Zdroj: ${u(b.blog_url, esc(b.blog))}, převyprávěno vlastními slovy. ` : ""}${[u(b.web, "Web místa"), u(b.wiki, "Wikipedie"), b.telefon ? `<a href="tel:${esc(b.telefon.replace(/ /g, ""))}">${esc(b.telefon)}</a>` : "", u(`https://mapy.com/fnc/v1/showmap?mapset=outdoor&center=${b.lon},${b.lat}&zoom=16&marker=true`, "Turistická mapa")].filter(Boolean).join(" · ")}. V terénu to neověřil nikdo z nás, otevírací dobu si před cestou zkontroluj.</p></div>`;
+    ${b.cizi ? "" : vzkazyH(b)}
+    ${b.komunita ? `<p class="pozn">Místo přidal někdo z vás${b.jmeno ? ` (${esc(b.jmeno)})` : ""}, ${new Date(b.den + "T12:00").toLocaleDateString("cs-CZ")}. <button class="mini" data-nahlas="${esc(b.id)}">Nahlásit</button></p>` : ""}<p class="pozn" ${b.vlastni || b.komunita || b.cizi ? "hidden" : ""}>${b.blog ? `Zdroj: ${u(b.blog_url, esc(b.blog))}, převyprávěno vlastními slovy. ` : ""}${[u(b.web, "Web místa"), u(b.wiki, "Wikipedie"), b.telefon ? `<a href="tel:${esc(b.telefon.replace(/ /g, ""))}">${esc(b.telefon)}</a>` : "", u(`https://mapy.com/fnc/v1/showmap?mapset=outdoor&center=${b.lon},${b.lat}&zoom=16&marker=true`, "Turistická mapa")].filter(Boolean).join(" · ")}. V terénu to neověřil nikdo z nás, otevírací dobu si před cestou zkontroluj.</p></div>`;
   $("#sheet").classList.add("on"); $("#sheet-in").scrollTop = 0; history.replaceState(null, "", "#m=" + encodeURIComponent(id));
   $("#sheet-in").querySelectorAll("[data-slu]").forEach(e => e.onclick = () => { zavri(); ukaz("zazitky"); $("#seznam").hidden = innerWidth < 960; $("#prepni").textContent = "Seznam"; SL.add(e.dataset.slu); cipy(); const d = +e.dataset.d; M.setView([b.lat, b.lon], d < .12 ? 17 : d < .3 ? 16 : d < .6 ? 15 : d < 1.2 ? 14 : d < 2.5 ? 13 : 12); sluzby(); });
   if ($("#b-vzkaz")) $("#b-vzkaz").onclick = () => vzkazF(id);
   const zn2 = () => { misto(id); kresli(); };
   $("#b-chci").onclick = () => { prepniChci(id); zn2(); }; $("#b-byli").onclick = () => { prepniByli(id); zn2(); };
   if ($("#b-pozn")) $("#b-pozn").oninput = e => { MOJE.byli[id].p = e.target.value; uloz(id); };
-  $("#b-posli").onclick = () => b.vlastni ? posli(b.nazev, "#w=" + encodeURIComponent(JSON.stringify(cisteV({...b, foto: (b.foto || "").slice(0, 12)})))) : posli(b.nazev, "#m=" + encodeURIComponent(id)); if (b.vlastni){ $("#b-upr").onclick = () => pridejV(0, 0, cisteV({...b, foto: (b.foto || "").slice(0, 12)})); $("#b-smaz").onclick = () => smazV(id); }
+  if ($("#b-dov")) $("#b-dov").onclick = async () => { zavri(); ukaz("vylet"); await trasa([...posl.ids, id], posl.bod, posl.p); };
+  if ($("#b-nase")) $("#b-nase").onclick = () => { MOJE.vlastni = [...MOJE.vlastni, cisteV({...b, foto: ""})]; MOJE.vz["w:" + id] = Date.now(); delete HOST[id]; uloz(); spojV(); kresli(); misto(id); hlas("Místo je uložené."); };
+  $("#b-posli").onclick = () => b.vlastni || b.cizi ? posli(b.nazev, "#w=" + encodeURIComponent(JSON.stringify(cisteV({...b, foto: (b.foto || "").slice(0, 12)})))) : posli(b.nazev, "#m=" + encodeURIComponent(id)); if (b.vlastni){ $("#b-upr").onclick = () => pridejV(0, 0, cisteV({...b, foto: (b.foto || "").slice(0, 12)})); $("#b-smaz").onclick = () => smazV(id); }
   $("#b-kolem").onclick = () => { zavri(); kotva = id; if (!vyb.includes("zazitek")) vyb.unshift("zazitek"); ukaz("vylet"); stavVyletu(); $("#v-vylet").scrollTop = 0; };
   otevrene = id; pocasi(b.lat, b.lon).then(p => { if (otevrene !== id) return; $("#d-poc").innerHTML = p.dny.slice(0, 5).map((x, i) => `<div class="den"><b>${denN(x.d, i)}</b>${x.a ? `dop. ${x.a.t}°, ${mm(x.a.mm)}<br>` : ""}${x.b ? `odp. ${x.b.t}°, ${mm(x.b.mm)}` : ""}</div>`).join(""); $("#d-pocz").textContent = `Srážky v milimetrech, Open-Meteo, staženo v ${p.kdy}.`; }).catch(() => { $("#d-poc").innerHTML = `<span class="pozn">Předpověď se teď nepodařilo načíst.</span>`; });
 }
@@ -286,14 +292,14 @@ async function sestav(){
   const st = $("#v-stav"); st.textContent = ""; $("#sestav").disabled = $("#jiny").disabled = true; $("#sestav").textContent = "Skládám okruh…";
   const d = new Date(); d.setDate(d.getDate() + denI);
   try {
-    const r = await fetch(API + "/api/vylet", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({lat: dom[1], lon: dom[2], temata: vyb, hodin: hod, bez: [...videno, ...Object.keys(MOJE.byli)], musi: kotva, mesic: d.getMonth() + 1, den: iso(denI), deti: malé, dest: mokro, pesky})}); const j = await r.json();
+    const r = await fetch(API + "/api/vylet", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({lat: dom[1], lon: dom[2], temata: vyb, hodin: hod, bez: [...videno, ...Object.keys(MOJE.byli)], musi: kotva, mesic: d.getMonth() + 1, den: iso(denI), deti: malé, dest: mokro, pesky, ...proPlan()})}); const j = await r.json();
     if (j.chyba && videno.length){ videno = []; st.textContent = "Další nová místa v dosahu nejsou, příště začnu znovu od prvního návrhu."; return; }
     if (j.chyba) throw new Error(j.chyba); vylet(j); videno.push(...j.zastavky.map(z => z.id).filter(x => x !== kotva));
   } catch (e) { st.textContent = e.message === "Failed to fetch" ? (navigator.onLine ? "Server neodpovídá, zkus to za chvíli." : "Na plánování výletu je potřeba signál.") : e.message; $("#vysledek").hidden = true; }
   finally { $("#sestav").disabled = $("#jiny").disabled = false; $("#sestav").textContent = "Sestavit výlet"; }
 }
 $("#sestav").onclick = () => { videno = []; sestav(); }; $("#jiny").onclick = sestav;
-async function trasa(ids, bod, p = pesky){ try { const r = await fetch(API + "/api/trasa", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({lat: bod[1], lon: bod[2], ids, pesky: p, deti: malé})}); const j = await r.json(); if (j.chyba) throw new Error(j.chyba); vylet(j, bod); } catch (e) { $("#v-stav").textContent = e.message; } }
+async function trasa(ids, bod, p = pesky){ try { const r = await fetch(API + "/api/trasa", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({lat: bod[1], lon: bod[2], ids, pesky: p, deti: malé, vlastni: proPlan().vlastni})}); const j = await r.json(); if (j.chyba) throw new Error(j.chyba); vylet(j, bod); } catch (e) { $("#v-stav").textContent = e.message; } }
 let odj = "", poslJ = null;
 const min = t => +t.slice(0, 2) * 60 + +t.slice(3, 5), hm = m => `${Math.floor(m / 60) % 24}:${String(Math.round(m) % 60).padStart(2, "0")}`;
 const vychoziOdj = () => { const d = new Date(), m = Math.ceil((d.getHours() * 60 + d.getMinutes()) / 15) * 15; return denI === 0 && m >= 420 && m <= 1080 ? hm(m).padStart(5, "0") : "09:00"; };
@@ -301,11 +307,11 @@ function hodinky(){ if (!poslJ) return; const j = poslJ, L = document.querySelec
   L.forEach((e, i) => { if (i === 0){ e.textContent = "Odjezd v " + hm(t); return; } const s = j.zastavky[i - 1]; if (!s){ t += j.zpet; e.textContent = "Zpátky kolem " + hm(t); return; }
     t += s.jizda; const od = t; t += s.pobyt; const b = ID[s.id] || s, tma = z && !/r/.test(b.znaky || "") && b.tema !== "pivovar" && t > min(z) + 20; e.innerHTML = `${hm(od)} až ${hm(t)}${tma ? ` <span class="chyba">slunce zapadá v ${z}</span>` : ""}`; }); }
 const PZ = {};
-function vylet(j, bod = dom){ poslJ = j; if (!odj) odj = vychoziOdj(); $("#odjezd").value = odj; pocasi(bod[1], bod[2]).then(p => { p.dny.forEach(x => PZ[x.d] = x.z); hodinky(); }).catch(() => 0);
+function vylet(j, bod = dom){ j.zastavky.forEach(z => { const w = ID[z.id]; if (!z.nazev && w){ z.nazev = w.nazev; z.popis = w.popis; } }); poslJ = j; if (!odj) odj = vychoziOdj(); $("#odjezd").value = odj; pocasi(bod[1], bod[2]).then(p => { p.dny.forEach(x => PZ[x.d] = x.z); hodinky(); }).catch(() => 0);
   posl = {ids: j.zastavky.map(z => z.id), bod, p: !!j.pesky}; $("#vysledek").hidden = false; $("#mapy").href = j.mapy; const n = j.zastavky.length, dV = new Date(); dV.setDate(dV.getDate() + denI); const mV = dV.getMonth() + 1;
   $("#souhrn").innerHTML = `<div><b>${cas(j.celkem)}</b>celkem</div><div><b>${cas(j.jizda)}</b>${j.pesky ? "chůze" : "za volantem"}</div>${j.pesky ? `<div><b>${String(j.km).replace(".", ",")} km</b>pěšky</div>` : ""}<div><b>${n}</b>${n === 1 ? "zastávka" : n < 5 ? "zastávky" : "zastávek"}</div>`;
   $("#zast").innerHTML = `<li><span class="c dom">0</span><div><h3>${esc(bod[0])}</h3><p class="kdy"></p></div></li>` + j.zastavky.map((z, i) => { const o = (ID[z.id] || {}).okoli || {};
-    return `<li><span class="c">${i + 1}</span><div><p class="kdy"></p><h3><button data-id="${z.id}">${esc(z.nazev)}</button></h3><p class="pozn">${j.pesky ? `${kmt(z.metru / 1000)} pěšky, ${cas(z.jizda)}` : cas(z.jizda) + " jízdy"}, na místě asi ${cas(z.pobyt)}${z.chuze_km >= .3 ? `, od silnice asi ${kmt(z.chuze_km)} pěšky` : ""}</p>${ID[z.id] && !vSez(ID[z.id], mV) ? `<p class="varuj" style="margin-top:6px">V tenhle den je nejspíš zavřeno, sezona začíná v ${MESL[ID[z.id].sez[0]]}.</p>` : ID[z.id] && otevreno(ID[z.id], iso(denI)) === false ? `<p class="varuj" style="margin-top:6px">V tenhle den je zavřeno.</p>` : ""}${z.popis ? `<p style="margin-top:6px">${esc(z.popis)}</p>` : ""}
+    return `<li><span class="c">${i + 1}</span><div><p class="kdy"></p><h3><button data-id="${z.id}">${esc(z.nazev)}</button></h3>${stav(z.id) === "chci" ? `<p class="pozn"><b>Máte to v „Chceme tam“</b></p>` : z.vlastni && !(ID[z.id] || {}).cizi ? `<p class="pozn"><b>Vaše místo</b></p>` : ""}<p class="pozn">${j.pesky ? `${kmt(z.metru / 1000)} pěšky, ${cas(z.jizda)}` : cas(z.jizda) + " jízdy"}, na místě asi ${cas(z.pobyt)}${z.chuze_km >= .3 ? `, od silnice asi ${kmt(z.chuze_km)} pěšky` : ""}</p>${ID[z.id] && !vSez(ID[z.id], mV) ? `<p class="varuj" style="margin-top:6px">V tenhle den je nejspíš zavřeno, sezona začíná v ${MESL[ID[z.id].sez[0]]}.</p>` : ID[z.id] && otevreno(ID[z.id], iso(denI)) === false ? `<p class="varuj" style="margin-top:6px">V tenhle den je zavřeno.</p>` : ""}${z.popis ? `<p style="margin-top:6px">${esc(z.popis)}</p>` : ""}
     ${o.jidlo || o.hriste ? `<p class="pozn" style="margin-top:6px">${[o.jidlo && `Najíst se: ${o.jidlo[0] ? esc(o.jidlo[0]) + " " : ""}(${kmt(o.jidlo[1])})`, o.hriste && `hřiště ${kmt(o.hriste[1])}`].filter(Boolean).join(", ")}</p>` : ""}
     ${n > 1 ? `<button class="mini" data-pryc="${z.id}">Vynechat</button>` : ""}</div></li>`; }).join("") + `<li><span class="c dom">0</span><div><h3>${esc(bod[0])}</h3><p class="kdy"></p><p class="pozn">${j.pesky ? `${kmt(j.zpet_m / 1000)} zpátky, ${cas(j.zpet)}` : cas(j.zpet) + " jízdy zpátky"}</p></div></li>`;
   hodinky(); $("#odjezd").oninput = e => { if (/^\d\d:\d\d$/.test(e.target.value)){ odj = e.target.value; hodinky(); } };
@@ -316,7 +322,7 @@ function vylet(j, bod = dom){ poslJ = j; if (!odj) odj = vychoziOdj(); $("#odjez
   mapa2.invalidateSize(); mapa2.fitBounds(b, {padding:[34,34]}); if (j.chybi && j.chybi.length) $("#v-stav").textContent = `Do tohohle času se nevešlo: ${j.chybi.join(", ")}.`; else $("#v-stav").textContent = "";
   $("#vysledek").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
 }
-const odkazV = p => (p.p ? "#p=" : "#t=") + [p.bod[1].toFixed(4), p.bod[2].toFixed(4), encodeURIComponent(p.bod[0]), ...p.ids.map(encodeURIComponent)].join(",");
+const odkazV = p => (p.p ? "#p=" : "#t=") + [p.bod[1].toFixed(4), p.bod[2].toFixed(4), encodeURIComponent(p.bod[0]), ...p.ids.map(i => { const w = ID[i]; return w && (w.vlastni || w.cizi) ? encodeURIComponent(["~" + i, w.lat, w.lon, w.znaky, w.nazev].join("~")) : encodeURIComponent(i); })].join(",");
 $("#posli-v").onclick = () => posl && posli("Výlet: " + posl.ids.map(i => ID[i] ? ID[i].nazev : "").filter(Boolean).join(", "), odkazV(posl));
 $("#uloz-v").onclick = () => { if (!posl) return; const v = {kdy: new Date().toLocaleDateString("cs-CZ"), ...posl}; if (MOJE.vylety.some(x => kV(x) === kV(v))) return hlas("Tenhle výlet už uložený máš."); MOJE.vylety = [v, ...MOJE.vylety].slice(0, 20); MOJE.vz[kV(v)] = Date.now(); uloz(); hlas("Výlet je uložený v záložce Moje."); };
 
@@ -363,7 +369,7 @@ function moje(){
   ${sbirka(by)}
   <section><h2 style="margin-bottom:10px">Naše místa</h2>${MOJE.vlastni.length ? `<ul class="rady">${MOJE.vlastni.map(w => radek1(ID[w.id])).join("")}</ul>` : `<div class="prazdne">Znáte něco, co v mapě chybí? Přidejte si to. Na mapě stačí podržet prst.</div>`}<button class="btn sek" id="w-novy" style="margin-top:10px;width:100%">Přidat místo</button></section>
   <section id="moje-p"></section>
-  <section><h2 style="margin-bottom:10px">Chceme tam</h2>${ch.length ? `<ul class="rady">${ch.map(i => radek1(ID[i])).join("")}</ul><button class="btn sek" id="poslichci" style="margin-top:10px;width:100%">Poslat seznam</button>` : `<div class="prazdne">Zatím nic. Otevři místo na mapě a klepni na „Chci tam“.</div>`}</section>
+  <section><h2 style="margin-bottom:10px">Chceme tam</h2>${ch.length ? `<ul class="rady">${ch.map(i => radek1(ID[i])).join("")}</ul><p class="pozn" style="margin-top:8px">Plánovač dává těmhle místům přednost.</p><button class="btn sek" id="poslichci" style="margin-top:10px;width:100%">Poslat seznam</button>` : `<div class="prazdne">Zatím nic. Otevři místo na mapě a klepni na „Chci tam“.</div>`}</section>
   <section><h2 style="margin-bottom:10px">Uložené výlety</h2>${MOJE.vylety.length ? `<ul class="rady">${MOJE.vylety.map((v, i) => `<li class="prazdne" style="border-style:solid"><b style="color:var(--ink)">${v.ids.map(x => ID[x] ? esc(ID[x].nazev) : "").filter(Boolean).join(" → ")}</b><br>${v.p ? "pěšky " : "autem "}z ${esc(v.bod[3] || v.bod[0])}, uloženo ${esc(v.kdy)}<div class="radek" style="margin-top:10px"><button class="btn sek" data-ot="${i}">Otevřít</button><button class="btn sek" data-sm="${i}">Odebrat</button></div></li>`).join("")}</ul>` : `<div class="prazdne">Sestav výlet a ulož si ho, zůstane tady.</div>`}</section>
   <section><h2 style="margin-bottom:10px">Byli jsme</h2>${by.length ? `<ul class="rady">${by.map(i => radek1(ID[i])).join("")}</ul>` : `<div class="prazdne">Až někam dojdete, označte to. Plánovač vás tam pak nebude posílat znovu.</div>`}</section>
   <section class="akce"><h3>Rodinný kód</h3>${RK ? `<p>Všichni s tímhle kódem mají společné seznamy i poznámky.</p><p class="kod" aria-label="Rodinný kód">${RK.replace(/(.{5})/, "$1 ")}</p><div class="radek"><button class="btn sek" data-r="posli">Poslat kód</button><button class="btn sek" data-r="sync">Načíst změny</button><button class="btn sek" data-r="konec">Odpojit telefon</button></div>`
@@ -378,7 +384,7 @@ function moje(){
 
 /* ---------- start ---------- */
 function zOdkazu(){ const h = location.hash; if (h === "#akce") return ukaz("akce"); if (/^#m=/.test(h)){ const id = decodeURIComponent(h.slice(3)), b = ID[id]; if (b){ M.setView([b.lat, b.lon], 13); misto(id); } }
-  else if (/^#[tp]=/.test(h)){ const p = h.slice(3).split(","); ukaz("vylet"); trasa(p.slice(3).map(decodeURIComponent), [decodeURIComponent(p[2]), +p[0], +p[1]], h[1] === "p"); }
+  else if (/^#[tp]=/.test(h)){ const p = h.slice(3).split(","); ukaz("vylet"); trasa(p.slice(3).map(decodeURIComponent).map(i => { if (i[0] !== "~") return i; const [, q, la, lo, z, ...n] = i.split("~"), w = cisteV({id:q, lat:la, lon:lo, znaky:z, nazev:n.join("~")}); if (w.id && isFinite(w.lat) && isFinite(w.lon) && !ID[w.id]){ HOST[w.id] = {...w, foto:"", tema:"zazitek", minut:45, cizi:1}; spojV(); } return w.id; }), [decodeURIComponent(p[2]), +p[0], +p[1]], h[1] === "p"); }
   else if (/^#r=[a-z2-9]{10}$/.test(h)){ history.replaceState(null, "", location.pathname); ukaz("moje"); if (h.slice(3) !== RK && confirm("Připojit se k rodinným seznamům? Tvoje dosavadní místa se k nim přidají.")) sync(h.slice(3)).then(() => hlas("Seznamy jsou společné.")).catch(e => hlas(e.message)); }
   else if (/^#x=/.test(h)){ const [a, k] = h.slice(3).split("."); history.replaceState(null, "", location.pathname); schval(a, k); }
   else if (/^#w=/.test(h)){ history.replaceState(null, "", location.pathname); let w; try { w = cisteV(JSON.parse(decodeURIComponent(h.slice(3)))); } catch (e) { return; } if (!isFinite(w.lat) || !isFinite(w.lon) || !w.id) return;
@@ -389,7 +395,7 @@ async function start(){
   shluky = L.markerClusterGroup({maxClusterRadius:38, showCoverageOnHover:false, disableClusteringAtZoom:13, iconCreateFunction: c => L.divIcon({className:"", html:`<div class="shluk">${c.getChildCount()}</div>`, iconSize:[38,38]})}).addTo(M);
   M.on("moveend", () => { rail(); if (SL.size) sluzby(); }); M.on("contextmenu", e => pridejV(e.latlng.lat, e.latlng.lng)); cipy(); stavVyletu();
   try { const [a] = await Promise.all([fetch(API + "/api/mista").then(r => { if (!r.ok) throw 0; return r.json(); }), nacti()]); MISTA = a.mista; VZKAZY = a.vzkazy || {}; spojV(); } catch (e) { $("#pocet").textContent = "Místa se nepodařilo načíst, obnov stránku."; return; }
-  ID = Object.fromEntries(MISTA.map(b => [b.id, b])); kresli(); if (innerWidth >= 960) $("#seznam").hidden = false, seznam(); zOdkazu(); addEventListener("hashchange", zOdkazu); if (RK) sync().catch(() => 0); document.addEventListener("visibilitychange", () => { if (!document.hidden && RK) sync().catch(() => 0); });
+  kresli(); if (innerWidth >= 960) $("#seznam").hidden = false, seznam(); zOdkazu(); addEventListener("hashchange", zOdkazu); if (RK) sync().catch(() => 0); document.addEventListener("visibilitychange", () => { if (!document.hidden && RK) sync().catch(() => 0); });
 }
 /* bez signálu */
 const signal = () => { let e = $("#bezsig"); if (!e){ e = document.createElement("div"); e.id = "bezsig"; e.setAttribute("role", "status"); e.textContent = "Bez signálu. Místa a uložené věci fungují, mapa a plánování výletů ne."; document.body.append(e); } e.hidden = navigator.onLine; };
